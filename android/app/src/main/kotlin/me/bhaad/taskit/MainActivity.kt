@@ -18,6 +18,8 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.widget.Toast
 import android.content.Context
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class MainActivity : FlutterFragmentActivity() {
     private var calendarPermissionRequested = false
@@ -81,14 +83,15 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
         if (!sharedText.isNullOrBlank()) {
-            Log.d(TAG, "Scheduling redirect for text: $sharedText")
-            val (title, startTime, endTime) = CalendarHelper.parseTextForEventDetails(sharedText)
+            val textToProcess = sharedText!!
+            Log.d(TAG, "Scheduling redirect for text: $textToProcess")
+            val (title, startTime, endTime) = CalendarHelper.parseTextForEventDetails(textToProcess)
             pendingCalendarTitle = title
             pendingStartTime = startTime
             pendingEndTime = endTime
-            pendingFullText = sharedText
+            pendingFullText = textToProcess
             window.decorView.post {
-                redirectToCalendar(title, startTime, endTime, sharedText)
+                redirectToCalendar(title, startTime, endTime, textToProcess)
             }
         } else {
             Log.d(TAG, "No shared text to process, finishing activity")
@@ -134,9 +137,12 @@ class MainActivity : FlutterFragmentActivity() {
                         val text = call.argument<String>("text")
                         if (!text.isNullOrBlank()) {
                             val (title, startTime, endTime) = CalendarHelper.parseTextForEventDetails(text)
+                            Log.i("TaskItParser", "Processed -> Title: '$title', Start: $startTime")
                             redirectToCalendar(title, startTime, endTime, text)
+                            result.success(null)
+                        } else {
+                            result.success(null)
                         }
-                        result.success(null)
                     }
                     "requestAddTile" -> {
                         requestAddTileService()

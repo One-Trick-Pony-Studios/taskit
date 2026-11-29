@@ -250,7 +250,7 @@ class _InfoScreenState extends State<InfoScreen> {
                               },
                             ),
 
-                            const Spacer(flex: 1),
+                            const SizedBox(height: 12),
 
                             // Conditional action based on Android version
                             if (sdkInt >= 33) ...[
@@ -278,7 +278,6 @@ class _InfoScreenState extends State<InfoScreen> {
                                   }
                                 },
                               ),
-                              const Spacer(flex: 2),
                             ] else if (sdkInt < minSdk) ...[
                               InkWell(
                                 onTap: () async {
@@ -314,10 +313,9 @@ class _InfoScreenState extends State<InfoScreen> {
                                   ),
                                 ),
                               ),
-                              const Spacer(flex: 2),
-                            ] else ...[
-                              const Spacer(flex: 2),
                             ],
+
+                            const Spacer(flex: 2),
                           ],
                         ),
                       ),

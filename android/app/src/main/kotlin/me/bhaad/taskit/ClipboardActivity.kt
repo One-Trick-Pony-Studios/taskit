@@ -41,18 +41,19 @@ class ClipboardActivity : Activity() {
             val copiedText = clipData.getItemAt(0).text?.toString()
             if (!copiedText.isNullOrBlank()) {
                 val (title, startTime, endTime) = CalendarHelper.parseTextForEventDetails(copiedText)
+                android.util.Log.i("TaskItParser", "Processed -> Title: '$title', Start: $startTime")
                 val success = CalendarHelper.dispatchCalendarIntent(this, title, startTime, endTime, copiedText)
                 if (!success) {
                     Toast.makeText(this, "Failed to launch calendar application.", Toast.LENGTH_LONG).show()
                 }
+                finish()
+                return
             } else {
                 Toast.makeText(this, "Clipboard is empty.", Toast.LENGTH_SHORT).show()
             }
         } else {
             Toast.makeText(this, "No text found in clipboard.", Toast.LENGTH_SHORT).show()
         }
-
         finish()
     }
 }
-
