@@ -18,8 +18,6 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.widget.Toast
 import android.content.Context
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 
 class MainActivity : FlutterFragmentActivity() {
     private var calendarPermissionRequested = false
@@ -66,21 +64,25 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIntent(intent)
     }
 
     private fun handleIntent(intent: Intent) {
         val action = intent.action
         val type = intent.type
-        when {
+        sharedText = when {
             Intent.ACTION_PROCESS_TEXT == action && type == "text/plain" -> {
-                sharedText = intent.getStringExtra(Intent.EXTRA_PROCESS_TEXT)
-                Log.d(TAG, "Received 'Create Task' text: $sharedText")
+                intent.getStringExtra(Intent.EXTRA_PROCESS_TEXT).also {
+                    Log.d(TAG, "Received 'Create Task' text: $it")
+                }
             }
             Intent.ACTION_SEND == action && type == "text/plain" -> {
-                sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
-                Log.d(TAG, "Received 'Share' text: $sharedText")
+                intent.getStringExtra(Intent.EXTRA_TEXT).also {
+                    Log.d(TAG, "Received 'Share' text: $it")
+                }
             }
+            else -> null
         }
         if (!sharedText.isNullOrBlank()) {
             val textToProcess = sharedText!!

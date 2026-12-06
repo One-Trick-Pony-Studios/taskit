@@ -34,6 +34,9 @@ object CalendarHelper {
     )
 
     private val WORD_NUMBER_REGEX_PART = WORD_NUMBERS.keys.joinToString("|")
+    // Unicode-aware word boundaries so non-ASCII scripts (e.g., Devanagari, accented Latin) match reliably
+    private const val WB_START = """(?<![\p{L}\p{M}\p{N}_])"""
+    private const val WB_END = """(?![\p{L}\p{M}\p{N}_])"""
 
     fun parseTextForEventDetails(text: String?): Triple<String, Long?, Long?> {
         if (text.isNullOrBlank()) return Triple("TaskIt Task", null, null)
@@ -151,8 +154,8 @@ object CalendarHelper {
             if (!timeMatched) {
                 val amPmTimeRegex = Regex("""\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b""", RegexOption.IGNORE_CASE)
                 val minuteTimeRegex = Regex("""\b([01]?\d|2[0-3])[:.](\d{2})\b""")
-                val prepTimeRegex = Regex("""\b(?:at|around|@|by)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:o'clock|oclock|बजे)?\s*(am|pm)?\b""", RegexOption.IGNORE_CASE)
-                val oclockRegex = Regex("""\b(\d{1,2})\s*(?:o'clock|oclock|बजे)\s*(am|pm)?\b""", RegexOption.IGNORE_CASE)
+                val prepTimeRegex = Regex("""${WB_START}(?:at|around|@|by)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:o'clock|oclock|बजे)?\s*(am|pm)?${WB_END}""", RegexOption.IGNORE_CASE)
+                val oclockRegex = Regex("""${WB_START}(\d{1,2})\s*(?:o'clock|oclock|बजे)\s*(am|pm)?${WB_END}""", RegexOption.IGNORE_CASE)
 
                 val amPmMatch = amPmTimeRegex.find(lower)
                 val minuteMatch = minuteTimeRegex.find(lower)
@@ -199,7 +202,7 @@ object CalendarHelper {
             // D. Spelled-out numbers (e.g. "at five", "at seven pm", "around four o'clock")
             if (!timeMatched) {
                 val spelledOutTimeRegex = Regex(
-                    """\b(?:at|around|@|by|um|à|a\s+las|पर)\s+($WORD_NUMBER_REGEX_PART)(?:\s*(?:o'clock|oclock|uhr|heures|horas|बजे))?\s*(am|pm)?\b""",
+                    """${WB_START}(?:at|around|@|by|um|à|a\s+las|पर)\s+($WORD_NUMBER_REGEX_PART)(?:\s*(?:o'clock|oclock|uhr|heures|horas|बजे))?\s*(am|pm)?${WB_END}""",
                     RegexOption.IGNORE_CASE
                 )
                 val spelledMatch = spelledOutTimeRegex.find(lower)
@@ -214,8 +217,8 @@ object CalendarHelper {
                         matchedSnippets.add(spelledMatch.value)
                     }
                 } else {
-                    // Standalone word + oclock / am / pm (e.g. "five o'clock", "five pm")
-                    val wordSuffixRegex = Regex("""\b($WORD_NUMBER_REGEX_PART)\s*(?:o'clock|oclock|बजे|(am|pm))\b""", RegexOption.IGNORE_CASE)
+                    // Standalone word + oclock / am / pm (e.g. "five o'clock", "five pm", "पांच बजे")
+                    val wordSuffixRegex = Regex("""${WB_START}($WORD_NUMBER_REGEX_PART)\s*(?:o'clock|oclock|बजे|(am|pm))${WB_END}""", RegexOption.IGNORE_CASE)
                     wordSuffixRegex.find(lower)?.let { match ->
                         val wordHour = match.groupValues[1].lowercase()
                         val ampm = match.groupValues[2].lowercase().ifEmpty { null }
@@ -233,7 +236,7 @@ object CalendarHelper {
             // E. Time of day descriptive words (multilingual)
             if (!timeMatched) {
                 val timeOfDayRegex = Regex(
-                    """\b(morning|afternoon|evening|night|noon|midnight|mañana|tarde|noche|mediodía|morgens|nachmittag|abend|nacht|mittag|matin|après-midi|apres-midi|soir|nuit|midi|सुबह|दोपहर|शाम|रात)\b""",
+                    """${WB_START}(morning|afternoon|evening|night|noon|midnight|mañana|tarde|noche|mediodía|morgens|nachmittag|abend|nacht|mittag|matin|après-midi|apres-midi|soir|nuit|midi|सुबह|दोपहर|शाम|रात)${WB_END}""",
                     RegexOption.IGNORE_CASE
                 )
                 timeOfDayRegex.find(lower)?.let { match ->
@@ -313,9 +316,9 @@ object CalendarHelper {
         // Pass 3: Relative days (Today, Tomorrow, Day after tomorrow, Weekdays)
         // ------------------------------------------------------------------
         if (!dateMatched) {
-            val dayAfterTomorrowRegex = Regex("""\b(day after tomorrow|pasado mañana|übermorgen|uebermorgen|après-demain|apres-demain|परसों)\b""", RegexOption.IGNORE_CASE)
-            val tomorrowRegex = Regex("""\b(tomorrow|mañana|morgen|demain|कल)\b""", RegexOption.IGNORE_CASE)
-            val todayRegex = Regex("""\b(today|hoy|heute|aujourd'hui|आज)\b""", RegexOption.IGNORE_CASE)
+            val dayAfterTomorrowRegex = Regex("""${WB_START}(day after tomorrow|pasado mañana|übermorgen|uebermorgen|après-demain|apres-demain|परसों)${WB_END}""", RegexOption.IGNORE_CASE)
+            val tomorrowRegex = Regex("""${WB_START}(tomorrow|mañana|morgen|demain|कल)${WB_END}""", RegexOption.IGNORE_CASE)
+            val todayRegex = Regex("""${WB_START}(today|hoy|heute|aujourd'hui|आज)${WB_END}""", RegexOption.IGNORE_CASE)
 
             when {
                 dayAfterTomorrowRegex.find(lower)?.let { match ->
@@ -338,7 +341,7 @@ object CalendarHelper {
                 else -> {
                     // Weekday matching with optional "this" / "next" modifiers
                     val weekdayRegex = Regex(
-                        """\b(this|next|coming)?\s*(monday|tuesday|wednesday|thursday|friday|saturday|sunday|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार)\b""",
+                        """${WB_START}(this|next|coming)?\s*(monday|tuesday|wednesday|thursday|friday|saturday|sunday|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार)${WB_END}""",
                         RegexOption.IGNORE_CASE
                     )
                     weekdayRegex.find(lower)?.let { match ->
@@ -528,7 +531,7 @@ object CalendarHelper {
         }
 
         // Clean up remaining dangling prepositions, @ symbol, and punctuation
-        cleaned = cleaned.replace(Regex("""\b(?:o'clock|oclock|uhr|heures|horas|बजे)\b""", RegexOption.IGNORE_CASE), "")
+        cleaned = cleaned.replace(Regex("""${WB_START}(?:o'clock|oclock|uhr|heures|horas|बजे)${WB_END}""", RegexOption.IGNORE_CASE), "")
         cleaned = cleaned.replace(Regex("""(?:\b(?:at|on|in|by|around|from|to)\b|@)\s*([.,;?!]|$)""", RegexOption.IGNORE_CASE), "$1")
         cleaned = cleaned.replace(Regex("""\s+([.,;?!])"""), "$1")
         cleaned = cleaned.replace(Regex("""^[,\-–—:;?@\s]+|[,\-–—:;?@\s]+$"""), "").trim()
@@ -564,12 +567,14 @@ object CalendarHelper {
         fullText: String? = null
     ): Boolean {
         val resolvedTitle = if (title.isNullOrBlank()) "TaskIt Task" else title
+        val resolvedStart = startTime ?: System.currentTimeMillis()
+        val resolvedEnd = endTime ?: (resolvedStart + 3600000L)
         val intent = Intent(Intent.ACTION_INSERT).apply {
             data = CalendarContract.Events.CONTENT_URI
             putExtra(CalendarContract.Events.TITLE, resolvedTitle)
             putExtra(CalendarContract.Events.DESCRIPTION, "${fullText ?: resolvedTitle}\n\n(Shared via TaskIt)")
-            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startTime ?: System.currentTimeMillis())
-            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endTime ?: (System.currentTimeMillis() + 3600000))
+            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, resolvedStart)
+            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, resolvedEnd)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return try {
