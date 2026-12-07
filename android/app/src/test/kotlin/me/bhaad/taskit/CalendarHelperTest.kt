@@ -155,4 +155,141 @@ class CalendarHelperTest {
         val (title, _, _) = CalendarHelper.parseTextForEventDetails("Hey, let's have lunch tomorrow at 1pm. Let me know if that works.")
         assertEquals("let's have lunch. Let me know if that works.", title)
     }
+
+    @Test
+    fun `handles null empty and blank inputs`() {
+        assertEquals(Triple("TaskIt Task", null, null), CalendarHelper.parseTextForEventDetails(null))
+        assertEquals(Triple("TaskIt Task", null, null), CalendarHelper.parseTextForEventDetails(""))
+        assertEquals(Triple("TaskIt Task", null, null), CalendarHelper.parseTextForEventDetails("   \n\t  "))
+    }
+
+    @Test
+    fun `parses full date-time block in pass 0`() {
+        val (title, start, end) = CalendarHelper.parseTextForEventDetails("Flight Sun Oct 05 2025 at 05:00 am")
+        assertEquals("Flight", title)
+        assertNotNull(start)
+        assertNotNull(end)
+        val cal = Calendar.getInstance().apply { timeInMillis = start!! }
+        assertEquals(2025, cal.get(Calendar.YEAR))
+        assertEquals(Calendar.OCTOBER, cal.get(Calendar.MONTH))
+        assertEquals(5, cal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(5, cal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(0, cal.get(Calendar.MINUTE))
+        assertEquals(3600000L, end!! - start!!)
+
+        val (isoTitle, isoStart, _) = CalendarHelper.parseTextForEventDetails("Deploy 2026-12-25T14:30")
+        assertEquals("Deploy", isoTitle)
+        val isoCal = Calendar.getInstance().apply { timeInMillis = isoStart!! }
+        assertEquals(2026, isoCal.get(Calendar.YEAR))
+        assertEquals(Calendar.DECEMBER, isoCal.get(Calendar.MONTH))
+        assertEquals(25, isoCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(14, isoCal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(30, isoCal.get(Calendar.MINUTE))
+
+        val (euTitle, euStart, _) = CalendarHelper.parseTextForEventDetails("Review 25-12-2026 at 09:15")
+        assertEquals("Review", euTitle)
+        val euCal = Calendar.getInstance().apply { timeInMillis = euStart!! }
+        assertEquals(2026, euCal.get(Calendar.YEAR))
+        assertEquals(Calendar.DECEMBER, euCal.get(Calendar.MONTH))
+        assertEquals(25, euCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(9, euCal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(15, euCal.get(Calendar.MINUTE))
+
+        val (fullMonthTitle, fullMonthStart, _) = CalendarHelper.parseTextForEventDetails("Dinner 5 December 2026 at 05:00 pm")
+        assertEquals("Dinner", fullMonthTitle)
+        val fmCal = Calendar.getInstance().apply { timeInMillis = fullMonthStart!! }
+        assertEquals(2026, fmCal.get(Calendar.YEAR))
+        assertEquals(Calendar.DECEMBER, fmCal.get(Calendar.MONTH))
+        assertEquals(5, fmCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(17, fmCal.get(Calendar.HOUR_OF_DAY))
+    }
+
+    @Test
+    fun `parses 12 am and 12 pm and quarter past`() {
+        val (_, startMidnight, _) = CalendarHelper.parseTextForEventDetails("Deploy at 12 am")
+        assertEquals(0, Calendar.getInstance().apply { timeInMillis = startMidnight!! }.get(Calendar.HOUR_OF_DAY))
+
+        val (_, startNoon, _) = CalendarHelper.parseTextForEventDetails("Lunch at 12 pm")
+        assertEquals(12, Calendar.getInstance().apply { timeInMillis = startNoon!! }.get(Calendar.HOUR_OF_DAY))
+
+        val (_, startQtr, _) = CalendarHelper.parseTextForEventDetails("Standup at quarter past 3 pm")
+        val calQtr = Calendar.getInstance().apply { timeInMillis = startQtr!! }
+        assertEquals(15, calQtr.get(Calendar.HOUR_OF_DAY))
+        assertEquals(15, calQtr.get(Calendar.MINUTE))
+    }
+
+    @Test
+    fun `parses time of day descriptive words across languages`() {
+        val (_, morning, _) = CalendarHelper.parseTextForEventDetails("Yoga in the morning")
+        assertEquals(9, Calendar.getInstance().apply { timeInMillis = morning!! }.get(Calendar.HOUR_OF_DAY))
+
+        val (_, midnight, _) = CalendarHelper.parseTextForEventDetails("Backup at midnight")
+        assertEquals(0, Calendar.getInstance().apply { timeInMillis = midnight!! }.get(Calendar.HOUR_OF_DAY))
+
+        val (_, hiEvening, _) = CalendarHelper.parseTextForEventDetails("शाम को टहलना")
+        assertEquals(18, Calendar.getInstance().apply { timeInMillis = hiEvening!! }.get(Calendar.HOUR_OF_DAY))
+    }
+
+    @Test
+    fun `parses relative day and week offsets and weekdays`() {
+        val now = System.currentTimeMillis()
+        val (_, in3Days, _) = CalendarHelper.parseTextForEventDetails("Submit report in 3 days")
+        assertTrue(in3Days!! > now + 2 * 24 * 3600 * 1000L)
+
+        val (_, in2Weeks, _) = CalendarHelper.parseTextForEventDetails("Dentist in 2 weeks")
+        assertTrue(in2Weeks!! > now + 13 * 24 * 3600 * 1000L)
+
+        val (titleHi, hiDayAfter, _) = CalendarHelper.parseTextForEventDetails("परसों मीटिंग")
+        assertNotNull(hiDayAfter)
+        assertEquals("मीटिंग", titleHi)
+
+        val (_, nextMon, _) = CalendarHelper.parseTextForEventDetails("Plan sprint next Monday")
+        assertEquals(Calendar.MONDAY, Calendar.getInstance().apply { timeInMillis = nextMon!! }.get(Calendar.DAY_OF_WEEK))
+    }
+
+    @Test
+    fun `parses numeric and fuzzy explicit dates`() {
+        val (_, isoStart, _) = CalendarHelper.parseTextForEventDetails("Release on 2026-12-25")
+        val isoCal = Calendar.getInstance().apply { timeInMillis = isoStart!! }
+        assertEquals(2026, isoCal.get(Calendar.YEAR))
+        assertEquals(Calendar.DECEMBER, isoCal.get(Calendar.MONTH))
+        assertEquals(25, isoCal.get(Calendar.DAY_OF_MONTH))
+
+        val (_, fuzzyStart, _) = CalendarHelper.parseTextForEventDetails("Party on 1st Jan 2027")
+        val fuzzyCal = Calendar.getInstance().apply { timeInMillis = fuzzyStart!! }
+        assertEquals(2027, fuzzyCal.get(Calendar.YEAR))
+        assertEquals(Calendar.JANUARY, fuzzyCal.get(Calendar.MONTH))
+        assertEquals(1, fuzzyCal.get(Calendar.DAY_OF_MONTH))
+    }
+
+    @Test
+    fun `advances end time by one day when range crosses midnight`() {
+        val (_, start, end) = CalendarHelper.parseTextForEventDetails("Night shift 11pm to 2am")
+        assertNotNull(start)
+        assertNotNull(end)
+        assertEquals(3 * 3600000L, end!! - start!!)
+    }
+
+    @Test
+    fun `truncates long titles at word boundary`() {
+        val longText = "Prepare the quarterly engineering architecture review presentation slides and distribute them to all stakeholders before the meeting tomorrow at 3pm"
+        val (title, start, _) = CalendarHelper.parseTextForEventDetails(longText)
+        assertNotNull(start)
+        assertTrue("Truncated title should end with ...", title.endsWith("..."))
+        assertTrue("Truncated title should be <= 123 chars", title.length <= 123)
+    }
+
+    @Test
+    fun `does not roll today yearless date to next year`() {
+        val today = Calendar.getInstance()
+        val monthName = today.getDisplayName(Calendar.MONTH, Calendar.SHORT, java.util.Locale.ENGLISH)
+        val day = today.get(Calendar.DAY_OF_MONTH)
+        val (title, start, _) = CalendarHelper.parseTextForEventDetails("Dinner on $day $monthName at 8pm")
+        assertNotNull(start)
+        assertEquals("Dinner", title)
+        val parsed = Calendar.getInstance().apply { timeInMillis = start!! }
+        assertEquals(today.get(Calendar.YEAR), parsed.get(Calendar.YEAR))
+        assertEquals(today.get(Calendar.MONTH), parsed.get(Calendar.MONTH))
+        assertEquals(day, parsed.get(Calendar.DAY_OF_MONTH))
+    }
 }

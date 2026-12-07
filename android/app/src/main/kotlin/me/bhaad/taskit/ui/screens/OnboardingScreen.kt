@@ -1,5 +1,6 @@
 package me.bhaad.taskit.ui.screens
 
+import android.app.StatusBarManager
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
@@ -80,120 +81,218 @@ import me.bhaad.taskit.ui.theme.OnboardingBgTop
 import me.bhaad.taskit.ui.theme.TaskItGreen
 
 data class OnboardingStep(
-    @DrawableRes val imageRes: Int? = null,
+    @param:DrawableRes val imageRes: Int? = null,
     val title: String,
     val description: String,
     val highlightRect: Rect? = null, // Proportional coordinates (0f..1f)
     val tip: String? = null,
     val isTextOnly: Boolean = false,
-    val isEnableTileStep: Boolean = false
+    val isEnableTileStep: Boolean = false,
+    val icon: ImageVector? = null
 )
 
 @Composable
 fun OnboardingScreen(
-    onRequestAddTile: () -> Boolean,
+    onRequestAddTile: ((Int) -> Unit) -> Unit,
     onExit: () -> Unit
 ) {
-    val steps = listOf(
-        OnboardingStep(
-            isTextOnly = true,
-            title = stringResource(R.string.get_started),
-            description = stringResource(R.string.welcome_description)
-        ),
-        OnboardingStep(
-            isTextOnly = true,
-            title = stringResource(R.string.method_1title),
-            description = stringResource(R.string.method_1description)
-        ),
-        OnboardingStep(
-            imageRes = R.drawable.onboarding_main_page,
-            title = stringResource(R.string.enable_tile_title),
-            description = stringResource(R.string.enable_tile_description),
-            highlightRect = Rect(0.18f, 0.83f, 0.82f, 0.90f),
-            isEnableTileStep = true
-        ),
-        OnboardingStep(
-            imageRes = R.drawable.onboarding_quick_settings,
-            title = stringResource(R.string.tile_title),
-            description = stringResource(R.string.tile_description),
-            highlightRect = Rect(0.04f, 0.36f, 0.49f, 0.44f),
-            tip = stringResource(R.string.tile_tip)
-        ),
-        OnboardingStep(
-            imageRes = R.drawable.onboarding_copy_text,
-            title = stringResource(R.string.copy_text_title),
-            description = stringResource(R.string.copy_text_description),
-            highlightRect = Rect(0.04f, 0.44f, 0.96f, 0.59f)
-        ),
-        OnboardingStep(
-            imageRes = R.drawable.onboarding_quick_settings,
-            title = stringResource(R.string.tap_tile_title),
-            description = stringResource(R.string.tap_tile_description),
-            highlightRect = Rect(0.04f, 0.36f, 0.49f, 0.44f)
-        ),
-        OnboardingStep(
-            imageRes = R.drawable.onboarding_calendar,
-            title = stringResource(R.string.event_created_title),
-            description = stringResource(R.string.event_created_description),
-            highlightRect = Rect(0.04f, 0.10f, 0.96f, 0.35f)
-        ),
-        OnboardingStep(
-            imageRes = R.drawable.onboarding_content_page,
-            title = stringResource(R.string.back_to_work_title),
-            description = stringResource(R.string.back_to_work_description),
-            highlightRect = Rect(0.04f, 0.25f, 0.96f, 0.72f)
-        ),
-        OnboardingStep(
-            isTextOnly = true,
-            title = stringResource(R.string.method_2title),
-            description = stringResource(R.string.method_2description)
-        ),
-        OnboardingStep(
-            imageRes = R.drawable.onboarding_copy_text,
-            title = stringResource(R.string.share_text_title),
-            description = stringResource(R.string.share_text_description),
-            highlightRect = Rect(0.04f, 0.44f, 0.96f, 0.59f)
-        ),
-        OnboardingStep(
-            imageRes = R.drawable.onboarding_share_via,
-            title = stringResource(R.string.share_via_title),
-            description = stringResource(R.string.share_via_description),
-            highlightRect = Rect(0.20f, 0.85f, 0.39f, 0.98f)
-        ),
-        OnboardingStep(
-            isTextOnly = true,
-            title = stringResource(R.string.method_3title),
-            description = stringResource(R.string.method_3description)
-        ),
-        OnboardingStep(
-            imageRes = R.drawable.onboarding_context_menu,
-            title = stringResource(R.string.context_menu_title),
-            description = stringResource(R.string.context_menu_description),
-            highlightRect = Rect(0.40f, 0.33f, 0.76f, 0.38f)
-        ),
-        OnboardingStep(
-            isTextOnly = true,
-            title = stringResource(R.string.method_4title),
-            description = stringResource(R.string.method_4description)
-        ),
-        OnboardingStep(
-            imageRes = R.drawable.onboarding_copy_text,
-            title = stringResource(R.string.app_launch_title),
-            description = stringResource(R.string.app_launch_description),
-            highlightRect = Rect(0.04f, 0.44f, 0.96f, 0.59f)
-        ),
-        OnboardingStep(
-            imageRes = R.drawable.onboarding_main_page,
-            title = stringResource(R.string.create_from_app_title),
-            description = stringResource(R.string.create_from_app_description),
-            highlightRect = Rect(0.14f, 0.72f, 0.86f, 0.79f)
-        )
-    )
+    val isApi33Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val getStartedTitle = stringResource(R.string.get_started)
+    val welcomeDesc = stringResource(R.string.welcome_description)
+    val method1Title = stringResource(R.string.method_1title)
+    val method1Desc = stringResource(R.string.method_1description)
+    val enableTileTitle = stringResource(R.string.enable_tile_title)
+    val enableTileDesc = stringResource(R.string.enable_tile_description)
+    val editQsTitle = stringResource(R.string.edit_quick_settings_title)
+    val editQsDesc = stringResource(R.string.edit_quick_settings_description)
+    val dragTileTitle = stringResource(R.string.drag_tile_title)
+    val dragTileDesc = stringResource(R.string.drag_tile_description)
+    val tileTitle = stringResource(R.string.tile_title)
+    val tileDesc = stringResource(R.string.tile_description)
+    val tileTip = stringResource(R.string.tile_tip)
+    val copyTextTitle = stringResource(R.string.copy_text_title)
+    val copyTextDesc = stringResource(R.string.copy_text_description)
+    val tapTileTitle = stringResource(R.string.tap_tile_title)
+    val tapTileDesc = stringResource(R.string.tap_tile_description)
+    val eventCreatedTitle = stringResource(R.string.event_created_title)
+    val eventCreatedDesc = stringResource(R.string.event_created_description)
+    val backToWorkTitle = stringResource(R.string.back_to_work_title)
+    val backToWorkDesc = stringResource(R.string.back_to_work_description)
+    val method2Title = stringResource(R.string.method_2title)
+    val method2Desc = stringResource(R.string.method_2description)
+    val shareTextTitle = stringResource(R.string.share_text_title)
+    val shareTextDesc = stringResource(R.string.share_text_description)
+    val shareViaTitle = stringResource(R.string.share_via_title)
+    val shareViaDesc = stringResource(R.string.share_via_description)
+    val method3Title = stringResource(R.string.method_3title)
+    val method3Desc = stringResource(R.string.method_3description)
+    val contextMenuTitle = stringResource(R.string.context_menu_title)
+    val contextMenuDesc = stringResource(R.string.context_menu_description)
+    val method4Title = stringResource(R.string.method_4title)
+    val method4Desc = stringResource(R.string.method_4description)
+    val appLaunchTitle = stringResource(R.string.app_launch_title)
+    val appLaunchDesc = stringResource(R.string.app_launch_description)
+    val createFromAppTitle = stringResource(R.string.create_from_app_title)
+    val createFromAppDesc = stringResource(R.string.create_from_app_description)
+
+    val steps = remember(isApi33Plus, getStartedTitle) {
+        buildList {
+            add(
+                OnboardingStep(
+                    isTextOnly = true,
+                    title = getStartedTitle,
+                    description = welcomeDesc
+                )
+            )
+            add(
+                OnboardingStep(
+                    isTextOnly = true,
+                    title = method1Title,
+                    description = method1Desc,
+                    icon = Icons.Default.Bolt
+                )
+            )
+            if (isApi33Plus) {
+                add(
+                    OnboardingStep(
+                        imageRes = R.drawable.onboarding_main_page,
+                        title = enableTileTitle,
+                        description = enableTileDesc,
+                        highlightRect = Rect(0.18f, 0.83f, 0.82f, 0.90f),
+                        isEnableTileStep = true
+                    )
+                )
+            } else {
+                add(
+                    OnboardingStep(
+                        imageRes = R.drawable.onboarding_quick_settings,
+                        title = editQsTitle,
+                        description = editQsDesc,
+                        highlightRect = Rect(0.84f, 0.625f, 0.955f, 0.675f)
+                    )
+                )
+                add(
+                    OnboardingStep(
+                        imageRes = R.drawable.onboarding_quick_settings_edit,
+                        title = dragTileTitle,
+                        description = dragTileDesc,
+                        highlightRect = Rect(0.038f, 0.504f, 0.488f, 0.594f)
+                    )
+                )
+            }
+            add(
+                OnboardingStep(
+                    imageRes = R.drawable.onboarding_quick_settings,
+                    title = tileTitle,
+                    description = tileDesc,
+                    highlightRect = Rect(0.04f, 0.36f, 0.49f, 0.44f),
+                    tip = tileTip
+                )
+            )
+            add(
+                OnboardingStep(
+                    imageRes = R.drawable.onboarding_copy_text,
+                    title = copyTextTitle,
+                    description = copyTextDesc,
+                    highlightRect = Rect(0.04f, 0.44f, 0.96f, 0.59f)
+                )
+            )
+            add(
+                OnboardingStep(
+                    imageRes = R.drawable.onboarding_quick_settings,
+                    title = tapTileTitle,
+                    description = tapTileDesc,
+                    highlightRect = Rect(0.04f, 0.36f, 0.49f, 0.44f)
+                )
+            )
+            add(
+                OnboardingStep(
+                    imageRes = R.drawable.onboarding_calendar,
+                    title = eventCreatedTitle,
+                    description = eventCreatedDesc,
+                    highlightRect = Rect(0.04f, 0.10f, 0.96f, 0.35f)
+                )
+            )
+            add(
+                OnboardingStep(
+                    imageRes = R.drawable.onboarding_content_page,
+                    title = backToWorkTitle,
+                    description = backToWorkDesc,
+                    highlightRect = Rect(0.04f, 0.25f, 0.96f, 0.72f)
+                )
+            )
+            add(
+                OnboardingStep(
+                    isTextOnly = true,
+                    title = method2Title,
+                    description = method2Desc,
+                    icon = Icons.Outlined.Share
+                )
+            )
+            add(
+                OnboardingStep(
+                    imageRes = R.drawable.onboarding_copy_text,
+                    title = shareTextTitle,
+                    description = shareTextDesc,
+                    highlightRect = Rect(0.04f, 0.44f, 0.96f, 0.59f)
+                )
+            )
+            add(
+                OnboardingStep(
+                    imageRes = R.drawable.onboarding_share_via,
+                    title = shareViaTitle,
+                    description = shareViaDesc,
+                    highlightRect = Rect(0.20f, 0.85f, 0.39f, 0.98f)
+                )
+            )
+            add(
+                OnboardingStep(
+                    isTextOnly = true,
+                    title = method3Title,
+                    description = method3Desc,
+                    icon = Icons.Outlined.AdsClick
+                )
+            )
+            add(
+                OnboardingStep(
+                    imageRes = R.drawable.onboarding_context_menu,
+                    title = contextMenuTitle,
+                    description = contextMenuDesc,
+                    highlightRect = Rect(0.40f, 0.33f, 0.76f, 0.38f)
+                )
+            )
+            add(
+                OnboardingStep(
+                    isTextOnly = true,
+                    title = method4Title,
+                    description = method4Desc,
+                    icon = Icons.Outlined.Smartphone
+                )
+            )
+            add(
+                OnboardingStep(
+                    imageRes = R.drawable.onboarding_copy_text,
+                    title = appLaunchTitle,
+                    description = appLaunchDesc,
+                    highlightRect = Rect(0.04f, 0.44f, 0.96f, 0.59f)
+                )
+            )
+            add(
+                OnboardingStep(
+                    imageRes = R.drawable.onboarding_main_page,
+                    title = createFromAppTitle,
+                    description = createFromAppDesc,
+                    highlightRect = Rect(0.14f, 0.72f, 0.86f, 0.79f)
+                )
+            )
+        }
+    }
 
     val pagerState = rememberPagerState(pageCount = { steps.size })
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val tileRequestSentMsg = stringResource(R.string.tile_request_sent)
+    val tileAddedMsg = stringResource(R.string.tile_added_success)
+    val tileAlreadyAddedMsg = stringResource(R.string.tile_already_added)
 
     val currentStep = steps[pagerState.currentPage]
     val showCardAtTop = currentStep.highlightRect != null && currentStep.highlightRect.top >= 0.5f
@@ -274,10 +373,14 @@ fun OnboardingScreen(
                         index = pagerState.currentPage,
                         total = steps.size,
                         onAddNow = {
-                            val sent = onRequestAddTile()
-                            if (sent) {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(tileRequestSentMsg)
+                            onRequestAddTile { statusCode ->
+                                val msg = when (statusCode) {
+                                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> tileAddedMsg
+                                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> tileAlreadyAddedMsg
+                                    else -> null
+                                }
+                                if (msg != null) {
+                                    scope.launch { snackbarHostState.showSnackbar(msg) }
                                 }
                             }
                         },
@@ -403,48 +506,69 @@ private fun InstructionCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (index > 0) {
-                    TextButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                            tint = TaskItGreen
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = stringResource(R.string.back), color = TaskItGreen)
-                    }
-                } else {
-                    TextButton(onClick = onSkip) {
-                        Text(text = stringResource(R.string.skip), color = Color.Gray)
-                    }
-                }
+            OnboardingNavRow(
+                index = index,
+                total = total,
+                onBack = onBack,
+                onNext = onNext,
+                onSkip = onSkip,
+                nextHorizontalPadding = 16.dp,
+                nextVerticalPadding = 8.dp
+            )
+        }
+    }
+}
 
-                Button(
-                    onClick = onNext,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = TaskItGreen,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(20.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Icon(
-                        imageVector = if (index == total - 1) Icons.Default.Done else Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(if (index == total - 1) R.string.done else R.string.next),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+@Composable
+private fun OnboardingNavRow(
+    index: Int,
+    total: Int,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+    onSkip: () -> Unit,
+    nextHorizontalPadding: androidx.compose.ui.unit.Dp,
+    nextVerticalPadding: androidx.compose.ui.unit.Dp
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (index > 0) {
+            TextButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = null,
+                    tint = TaskItGreen
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(text = stringResource(R.string.back), color = TaskItGreen)
             }
+        } else {
+            TextButton(onClick = onSkip) {
+                Text(text = stringResource(R.string.skip), color = Color.Gray)
+            }
+        }
+
+        Button(
+            onClick = onNext,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = TaskItGreen,
+                contentColor = Color.White
+            ),
+            shape = RoundedCornerShape(20.dp),
+            contentPadding = PaddingValues(horizontal = nextHorizontalPadding, vertical = nextVerticalPadding)
+        ) {
+            Icon(
+                imageVector = if (index == total - 1) Icons.Default.Done else Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(if (index == total - 1) R.string.done else R.string.next),
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
@@ -459,13 +583,7 @@ private fun OnboardingTextSlide(
     onSkip: () -> Unit
 ) {
     val isFirst = index == 0
-    val icon: ImageVector = when (index) {
-        1 -> Icons.Default.Bolt
-        8 -> Icons.Outlined.Share
-        11 -> Icons.Outlined.AdsClick
-        13 -> Icons.Outlined.Smartphone
-        else -> Icons.Outlined.RocketLaunch
-    }
+    val icon: ImageVector = step.icon ?: Icons.Outlined.RocketLaunch
 
     Box(
         modifier = Modifier
@@ -550,48 +668,15 @@ private fun OnboardingTextSlide(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (index > 0) {
-                        TextButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null,
-                                tint = TaskItGreen
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(text = stringResource(R.string.back), color = TaskItGreen)
-                        }
-                    } else {
-                        TextButton(onClick = onSkip) {
-                            Text(text = stringResource(R.string.skip), color = Color.Gray)
-                        }
-                    }
-
-                    Button(
-                        onClick = onNext,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = TaskItGreen,
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(20.dp),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (index == total - 1) Icons.Default.Done else Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(if (index == total - 1) R.string.done else R.string.next),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                OnboardingNavRow(
+                    index = index,
+                    total = total,
+                    onBack = onBack,
+                    onNext = onNext,
+                    onSkip = onSkip,
+                    nextHorizontalPadding = 20.dp,
+                    nextVerticalPadding = 10.dp
+                )
             }
         }
     }

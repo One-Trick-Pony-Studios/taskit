@@ -48,4 +48,16 @@
     <string name="create_from_app_title">Crear desde la App</string>
     <string name="create_from_app_description">Abre la app de TaskIt y toca \"Crear desde el portapapeles\" para guardar el evento.</string>
     <string name="tile_request_sent">Solicitud enviada. Toca \'Añadir\' en la pantalla.</string>
+    <string name="tile_added_success">¡Mosaico de TaskIt añadido a Ajustes rápidos!</string>
+    <string name="tile_already_added">El mosaico de TaskIt ya está en tus Ajustes rápidos.</string>
+    <string name="how_to_add_tile">Cómo añadir el mosaico</string>
+    <string name="manual_tile_guide">Desliza dos veces hacia abajo desde la barra de estado, toca el icono de lápiz y arrastra el mosaico de TaskIt a tus Ajustes rápidos.</string>
+    <string name="edit_quick_settings_title">Editar Ajustes rápidos</string>
+    <string name="edit_quick_settings_description">Desliza dos veces hacia abajo desde la barra de estado y toca el icono de lápiz.</string>
+    <string name="drag_tile_title">Arrastrar mosaico TaskIt</string>
+    <string name="drag_tile_description">Mantén pulsado y arrastra el mosaico de TaskIt a tu cuadrícula de Ajustes rápidos.</string>
+    <string name="clipboard_empty_short">El portapapeles está vacío.</string>
+    <string name="clipboard_no_text">No se encontró texto en el portapapeles.</string>
+    <string name="calendar_launch_failed">No se pudo abrir la aplicación de calendario.</string>
+    <string name="no_browser_found">No se encontró navegador ni aplicación de video para abrir el tutorial.</string>
 </resources>

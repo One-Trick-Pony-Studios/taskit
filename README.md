@@ -14,3 +14,49 @@ TaskIt lets you create calendar events from any app with just a tap. Select or c
 🗓️ Smart Parsing: Automatically detects dates and times from natural language 
 
 Whether it’s a reminder, a meeting, or a quick to-do, TaskIt turns intent into action — fast.
+
+---
+
+## Build & Test
+
+All Gradle commands run from the `android/` directory. Release builds require signing credentials configured in `android/key.properties`.
+
+### Prerequisites
+- JDK 17
+- Android SDK (`compileSdk = 36`, `minSdk = 24`)
+
+### Run Unit Tests
+```bash
+cd android
+./gradlew testDebugUnitTest
+```
+
+### Build APK
+- **Debug APK**:
+  ```bash
+  cd android
+  ./gradlew assembleDebug
+  ```
+  Output: `build/app/outputs/apk/debug/taskit-debug.apk`
+
+- **Release APK**:
+  ```bash
+  cd android
+  ./gradlew assembleRelease
+  ```
+  Output: `build/app/outputs/apk/release/taskit-release.apk`
+
+### Build Android App Bundle (AAB)
+- **Debug AAB**:
+  ```bash
+  cd android
+  ./gradlew bundleDebug
+  ```
+  Output: `build/app/outputs/bundle/debug/app-debug.aab`
+
+- **Release AAB** (for Google Play):
+  ```bash
+  cd android
+  ./gradlew bundleRelease
+  ```
+  Output: `build/app/outputs/bundle/release/app-release.aab`

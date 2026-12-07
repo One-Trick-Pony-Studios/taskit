@@ -1,5 +1,7 @@
 package me.bhaad.taskit.ui.screens
 
+import android.app.StatusBarManager
+import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -24,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.rounded.AssignmentTurnedIn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ElevatedButton
@@ -32,9 +35,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,7 +77,7 @@ import me.bhaad.taskit.ui.theme.TaskItGreen
 @Composable
 fun HomeScreen(
     onCreateFromText: (String) -> Unit,
-    onRequestAddTile: () -> Boolean,
+    onRequestAddTile: ((Int) -> Unit) -> Unit,
     onOpenOnboarding: () -> Unit
 ) {
     val context = LocalContext.current
@@ -78,6 +85,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val sdkInt = Build.VERSION.SDK_INT
     val minLayeredSdk = 30
+    var showManualTileDialog by remember { mutableStateOf(false) }
 
     val gifImageLoader = remember(context) {
         ImageLoader.Builder(context)
@@ -92,7 +100,22 @@ fun HomeScreen(
     }
 
     val clipboardEmptyMsg = stringResource(R.string.clipboard_empty)
-    val tileRequestSentMsg = stringResource(R.string.tile_request_sent)
+    val tileAddedMsg = stringResource(R.string.tile_added_success)
+    val tileAlreadyAddedMsg = stringResource(R.string.tile_already_added)
+    val noBrowserMsg = stringResource(R.string.no_browser_found)
+
+    if (showManualTileDialog) {
+        AlertDialog(
+            onDismissRequest = { showManualTileDialog = false },
+            title = { Text(text = stringResource(R.string.how_to_add_tile), fontWeight = FontWeight.Bold) },
+            text = { Text(text = stringResource(R.string.manual_tile_guide)) },
+            confirmButton = {
+                TextButton(onClick = { showManualTileDialog = false }) {
+                    Text(text = stringResource(R.string.done), color = TaskItGreen, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -242,10 +265,14 @@ fun HomeScreen(
                     if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
                         ElevatedButton(
                             onClick = {
-                                val sent = onRequestAddTile()
-                                if (sent) {
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(tileRequestSentMsg)
+                                onRequestAddTile { statusCode ->
+                                    val msg = when (statusCode) {
+                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> tileAddedMsg
+                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> tileAlreadyAddedMsg
+                                        else -> null
+                                    }
+                                    if (msg != null) {
+                                        scope.launch { snackbarHostState.showSnackbar(msg) }
                                     }
                                 }
                             },
@@ -270,29 +297,59 @@ fun HomeScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                    } else if (sdkInt < minLayeredSdk) {
-                        Button(
-                            onClick = {
-                                val intent = Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://youtube.com/shorts/Q_Ia-PNysoE")
-                                )
-                                context.startActivity(intent)
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = TaskItGreen,
-                                contentColor = Color.White
+                    } else {
+                        ElevatedButton(
+                            onClick = { showManualTileDialog = true },
+                            shape = RoundedCornerShape(24.dp),
+                            colors = ButtonDefaults.elevatedButtonColors(
+                                containerColor = Color.White,
+                                contentColor = TaskItGreen
                             ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                            elevation = ButtonDefaults.elevatedButtonElevation(defaultElevation = 3.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                         ) {
-                            Text(
-                                text = stringResource(R.string.watch_tutorial),
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
+                            Icon(
+                                imageVector = Icons.Outlined.AddCircleOutline,
+                                contentDescription = null,
+                                tint = TaskItGreen,
+                                modifier = Modifier.size(20.dp)
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.how_to_add_tile),
+                                color = TaskItGreen,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (sdkInt < minLayeredSdk) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Button(
+                                onClick = {
+                                    val intent = Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://youtube.com/shorts/Q_Ia-PNysoE")
+                                    )
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (_: ActivityNotFoundException) {
+                                        scope.launch { snackbarHostState.showSnackbar(noBrowserMsg) }
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = TaskItGreen,
+                                    contentColor = Color.White
+                                ),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.watch_tutorial),
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
 

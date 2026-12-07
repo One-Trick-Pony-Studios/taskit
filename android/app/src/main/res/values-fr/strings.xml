@@ -48,4 +48,16 @@
     <string name="create_from_app_title">Créer depuis l\'appli</string>
     <string name="create_from_app_description">Ouvrez directement TaskIt et appuyez sur \"Créer depuis le presse-papiers\" pour enregistrer l\'événement.</string>
     <string name="tile_request_sent">Demande envoyée. Appuyez sur \'Ajouter\' à l\'écran.</string>
+    <string name="tile_added_success">Tuile TaskIt ajoutée aux Paramètres rapides !</string>
+    <string name="tile_already_added">La tuile TaskIt est déjà dans vos Paramètres rapides.</string>
+    <string name="how_to_add_tile">Comment ajouter la tuile</string>
+    <string name="manual_tile_guide">Balayez deux fois vers le bas depuis la barre d\'état, appuyez sur l\'icône crayon et faites glisser la tuile TaskIt dans vos Paramètres rapides.</string>
+    <string name="edit_quick_settings_title">Modifier les Paramètres rapides</string>
+    <string name="edit_quick_settings_description">Balayez deux fois vers le bas depuis la barre d\'état et appuyez sur l\'icône crayon.</string>
+    <string name="drag_tile_title">Glisser la tuile TaskIt</string>
+    <string name="drag_tile_description">Maintenez et faites glisser la tuile TaskIt dans votre grille active des Paramètres rapides.</string>
+    <string name="clipboard_empty_short">Le presse-papiers est vide.</string>
+    <string name="clipboard_no_text">Aucun texte trouvé dans le presse-papiers.</string>
+    <string name="calendar_launch_failed">Impossible de lancer l\'application de calendrier.</string>
+    <string name="no_browser_found">Aucun navigateur ou lecteur vidéo trouvé pour ouvrir le tutoriel.</string>
 </resources>

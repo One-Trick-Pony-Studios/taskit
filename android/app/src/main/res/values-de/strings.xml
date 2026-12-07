@@ -48,4 +48,16 @@
     <string name="create_from_app_title">Aus App erstellen</string>
     <string name="create_from_app_description">Öffne die TaskIt-App direkt und tippe auf \"Aus Zwischenablage erstellen\", um den Termin zu speichern.</string>
     <string name="tile_request_sent">Anfrage gesendet. Tippe im Systemdialog auf \'Hinzufügen\'.</string>
+    <string name="tile_added_success">TaskIt-Kachel zu den Schnelleinstellungen hinzugefügt!</string>
+    <string name="tile_already_added">Die TaskIt-Kachel befindet sich bereits in Ihren Schnelleinstellungen.</string>
+    <string name="how_to_add_tile">Kachel hinzufügen</string>
+    <string name="manual_tile_guide">Wische zweimal von der Statusleiste nach unten, tippe auf das Stift-Symbol und ziehe die TaskIt-Kachel in deine Schnelleinstellungen.</string>
+    <string name="edit_quick_settings_title">Schnelleinstellungen bearbeiten</string>
+    <string name="edit_quick_settings_description">Wische zweimal von der Statusleiste nach unten und tippe auf das Stift-Symbol.</string>
+    <string name="drag_tile_title">TaskIt-Kachel ziehen</string>
+    <string name="drag_tile_description">Halte die TaskIt-Kachel gedrückt und ziehe sie in deine aktiven Schnelleinstellungen.</string>
+    <string name="clipboard_empty_short">Zwischenablage ist leer.</string>
+    <string name="clipboard_no_text">Kein Text in der Zwischenablage gefunden.</string>
+    <string name="calendar_launch_failed">Kalender-App konnte nicht gestartet werden.</string>
+    <string name="no_browser_found">Kein Browser oder Video-App zum Öffnen des Tutorials gefunden.</string>
 </resources>

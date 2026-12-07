@@ -1,11 +1,9 @@
 package me.bhaad.taskit
 
-import android.Manifest
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
@@ -15,57 +13,30 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.ContextCompat
 import me.bhaad.taskit.ui.screens.HomeScreen
 import me.bhaad.taskit.ui.screens.OnboardingScreen
 import me.bhaad.taskit.ui.theme.TaskItTheme
 
 class MainActivity : ComponentActivity() {
-    private var calendarPermissionRequested = false
-    private var sharedText: String? = null
-
-    private var pendingCalendarTitle: String? = null
-    private var pendingStartTime: Long? = null
-    private var pendingEndTime: Long? = null
-    private var pendingFullText: String? = null
-
     private var showOnboarding by mutableStateOf(false)
-    private lateinit var calendarPermissionLauncher: ActivityResultLauncher<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
 
-        calendarPermissionLauncher = registerForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) { isGranted ->
-            if (isGranted) {
-                Log.d(TAG, "Calendar permission granted via launcher")
-                if (pendingCalendarTitle != null) {
-                    redirectToCalendar(
-                        pendingCalendarTitle,
-                        pendingStartTime,
-                        pendingEndTime,
-                        pendingFullText
-                    )
-                }
-            } else {
-                Log.w(TAG, "Calendar permission denied via launcher")
-                if (pendingCalendarTitle != null) {
-                    finish()
-                }
-            }
-            calendarPermissionRequested = false
+        if (savedInstanceState != null) {
+            showOnboarding = savedInstanceState.getBoolean(KEY_SHOW_ONBOARDING, false)
         }
 
         val isShareOrProcessLaunch = handleIntent(intent)
-        if (!isShareOrProcessLaunch) {
-            requestCalendarPermissionIfNeeded()
+        if (isShareOrProcessLaunch) {
+            return
+        }
+
+        enableEdgeToEdge()
+        if (savedInstanceState == null) {
             checkFirstRun()
         }
 
@@ -76,7 +47,7 @@ class MainActivity : ComponentActivity() {
                         showOnboarding = false
                     }
                     OnboardingScreen(
-                        onRequestAddTile = { requestAddTileService() },
+                        onRequestAddTile = { onResult -> requestAddTileService(onResult) },
                         onExit = { showOnboarding = false }
                     )
                 } else {
@@ -84,14 +55,19 @@ class MainActivity : ComponentActivity() {
                         onCreateFromText = { text ->
                             val (title, startTime, endTime) = CalendarHelper.parseTextForEventDetails(text)
                             Log.i("TaskItParser", "Processed -> Title: '$title', Start: $startTime")
-                            redirectToCalendar(title, startTime, endTime, text)
+                            redirectToCalendar(title, startTime, endTime, text, finishAfter = false)
                         },
-                        onRequestAddTile = { requestAddTileService() },
+                        onRequestAddTile = { onResult -> requestAddTileService(onResult) },
                         onOpenOnboarding = { showOnboarding = true }
                     )
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_SHOW_ONBOARDING, showOnboarding)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -103,7 +79,7 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent): Boolean {
         val action = intent.action
         val type = intent.type
-        sharedText = when {
+        val textToProcess = when {
             Intent.ACTION_PROCESS_TEXT == action && type == "text/plain" -> {
                 intent.getStringExtra(Intent.EXTRA_PROCESS_TEXT).also {
                     Log.d(TAG, "Received 'Create Task' text: $it")
@@ -117,16 +93,11 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
 
-        val textToProcess = sharedText
         if (!textToProcess.isNullOrBlank()) {
             Log.d(TAG, "Scheduling redirect for text: $textToProcess")
             val (title, startTime, endTime) = CalendarHelper.parseTextForEventDetails(textToProcess)
-            pendingCalendarTitle = title
-            pendingStartTime = startTime
-            pendingEndTime = endTime
-            pendingFullText = textToProcess
             window.decorView.post {
-                redirectToCalendar(title, startTime, endTime, textToProcess)
+                redirectToCalendar(title, startTime, endTime, textToProcess, finishAfter = true)
             }
             return true
         }
@@ -142,40 +113,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestCalendarPermissionIfNeeded() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CALENDAR)
-            != PackageManager.PERMISSION_GRANTED && !calendarPermissionRequested
-        ) {
-            calendarPermissionRequested = true
-            calendarPermissionLauncher.launch(Manifest.permission.WRITE_CALENDAR)
-        }
-    }
-
     private fun redirectToCalendar(
         title: String?,
         startTime: Long? = null,
         endTime: Long? = null,
-        fullText: String? = null
+        fullText: String? = null,
+        finishAfter: Boolean = true
     ) {
         if (title.isNullOrBlank()) {
             Log.w(TAG, "Title is null or blank, skipping redirect")
-            return
-        }
-
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CALENDAR)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            if (!calendarPermissionRequested) {
-                calendarPermissionRequested = true
-                Log.w(TAG, "Calendar permission not granted, requesting...")
-                pendingCalendarTitle = title
-                pendingStartTime = startTime
-                pendingEndTime = endTime
-                pendingFullText = fullText
-                calendarPermissionLauncher.launch(Manifest.permission.WRITE_CALENDAR)
-            } else {
-                Log.w(TAG, "Calendar permission request already in progress")
-            }
             return
         }
 
@@ -184,21 +130,17 @@ class MainActivity : ComponentActivity() {
             title,
             startTime,
             endTime,
-            fullText ?: pendingFullText ?: title
+            fullText ?: title
         )
-        if (success) {
-            pendingCalendarTitle = null
-            pendingStartTime = null
-            pendingEndTime = null
-            pendingFullText = null
-            finish()
-        } else {
-            Toast.makeText(this, "Failed to launch calendar application.", Toast.LENGTH_LONG).show()
+        if (!success) {
+            Toast.makeText(this, getString(R.string.calendar_launch_failed), Toast.LENGTH_LONG).show()
+        }
+        if (finishAfter) {
             finish()
         }
     }
 
-    private fun requestAddTileService(): Boolean {
+    private fun requestAddTileService(onResult: (Int) -> Unit = {}) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val statusBarManager = getSystemService(Context.STATUS_BAR_SERVICE) as StatusBarManager
             val componentName = ComponentName(this, TaskitTileService::class.java)
@@ -209,15 +151,15 @@ class MainActivity : ComponentActivity() {
                 mainExecutor
             ) { statusCode ->
                 Log.d("TaskItTile", "Tile addition request status code: $statusCode")
+                onResult(statusCode)
             }
-            return true
         }
-        return false
     }
 
     companion object {
         private const val TAG = "MainActivity"
         private const val PREFS_NAME = "taskit_prefs"
         private const val KEY_HAS_SEEN_ONBOARDING = "hasSeenOnboarding"
+        private const val KEY_SHOW_ONBOARDING = "showOnboarding"
     }
 }

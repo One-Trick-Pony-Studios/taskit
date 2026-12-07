@@ -48,4 +48,16 @@
     <string name="create_from_app_title">Create from App</string>
     <string name="create_from_app_description">Open the TaskIt app directly and tap \"Create from Clipboard\" to parse and save the event.</string>
     <string name="tile_request_sent">Request sent. Tap \'Add\' on the system dialog.</string>
+    <string name="tile_added_success">TaskIt tile added to Quick Settings!</string>
+    <string name="tile_already_added">TaskIt tile is already in your Quick Settings.</string>
+    <string name="how_to_add_tile">How to Add Tile</string>
+    <string name="manual_tile_guide">Swipe down twice from the status bar, tap the Edit (pencil) icon, and drag the TaskIt tile into your Quick Settings.</string>
+    <string name="edit_quick_settings_title">Open Quick Settings Edit</string>
+    <string name="edit_quick_settings_description">Swipe down twice from the status bar and tap the Edit (pencil) icon.</string>
+    <string name="drag_tile_title">Drag TaskIt Tile</string>
+    <string name="drag_tile_description">Hold and drag the TaskIt tile into your active Quick Settings grid.</string>
+    <string name="clipboard_empty_short">Clipboard is empty.</string>
+    <string name="clipboard_no_text">No text found in clipboard.</string>
+    <string name="calendar_launch_failed">Failed to launch calendar application.</string>
+    <string name="no_browser_found">No browser or video app found to open the tutorial.</string>
 </resources>
