@@ -1,43 +1,45 @@
 package me.bhaad.taskit
 
-import android.content.Intent
-import android.os.Bundle
-import android.util.Log
 import android.Manifest
-import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
-import io.flutter.embedding.android.FlutterFragmentActivity
-import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
 import android.app.StatusBarManager
 import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
-import android.content.Context
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import me.bhaad.taskit.ui.screens.HomeScreen
+import me.bhaad.taskit.ui.screens.OnboardingScreen
+import me.bhaad.taskit.ui.theme.TaskItTheme
 
-class MainActivity : FlutterFragmentActivity() {
+class MainActivity : ComponentActivity() {
     private var calendarPermissionRequested = false
     private var sharedText: String? = null
-    private val PROCESS_TEXT_CHANNEL = "app.channel.process.data"
-    private val CALENDAR_CHANNEL = "app.channel.calendar"
-    private val TAG = "MainActivity"
 
     private var pendingCalendarTitle: String? = null
     private var pendingStartTime: Long? = null
     private var pendingEndTime: Long? = null
     private var pendingFullText: String? = null
 
+    private var showOnboarding by mutableStateOf(false)
     private lateinit var calendarPermissionLauncher: ActivityResultLauncher<String>
-    private var permissionResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         calendarPermissionLauncher = registerForActivityResult(
             ActivityResultContracts.RequestPermission()
@@ -45,45 +47,78 @@ class MainActivity : FlutterFragmentActivity() {
             if (isGranted) {
                 Log.d(TAG, "Calendar permission granted via launcher")
                 if (pendingCalendarTitle != null) {
-                    redirectToCalendar(pendingCalendarTitle, pendingStartTime, pendingEndTime, pendingFullText)
+                    redirectToCalendar(
+                        pendingCalendarTitle,
+                        pendingStartTime,
+                        pendingEndTime,
+                        pendingFullText
+                    )
                 }
-                permissionResult?.success(true)
             } else {
                 Log.w(TAG, "Calendar permission denied via launcher")
-                permissionResult?.success(false)
                 if (pendingCalendarTitle != null) {
                     finish()
                 }
             }
-            permissionResult = null
             calendarPermissionRequested = false
         }
 
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val isShareOrProcessLaunch = handleIntent(intent)
+        if (!isShareOrProcessLaunch) {
+            requestCalendarPermissionIfNeeded()
+            checkFirstRun()
+        }
 
-        handleIntent(intent)
+        setContent {
+            TaskItTheme {
+                if (showOnboarding) {
+                    BackHandler {
+                        showOnboarding = false
+                    }
+                    OnboardingScreen(
+                        onRequestAddTile = { requestAddTileService() },
+                        onExit = { showOnboarding = false }
+                    )
+                } else {
+                    HomeScreen(
+                        onCreateFromText = { text ->
+                            val (title, startTime, endTime) = CalendarHelper.parseTextForEventDetails(text)
+                            Log.i("TaskItParser", "Processed -> Title: '$title', Start: $startTime")
+                            redirectToCalendar(title, startTime, endTime, text)
+                        },
+                        onRequestAddTile = { requestAddTileService() },
+                        onOpenOnboarding = { showOnboarding = true }
+                    )
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIntent(intent)
     }
 
-    private fun handleIntent(intent: Intent) {
+    private fun handleIntent(intent: Intent): Boolean {
         val action = intent.action
         val type = intent.type
-        when {
+        sharedText = when {
             Intent.ACTION_PROCESS_TEXT == action && type == "text/plain" -> {
-                sharedText = intent.getStringExtra(Intent.EXTRA_PROCESS_TEXT)
-                Log.d(TAG, "Received 'Create Task' text: $sharedText")
+                intent.getStringExtra(Intent.EXTRA_PROCESS_TEXT).also {
+                    Log.d(TAG, "Received 'Create Task' text: $it")
+                }
             }
             Intent.ACTION_SEND == action && type == "text/plain" -> {
-                sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
-                Log.d(TAG, "Received 'Share' text: $sharedText")
+                intent.getStringExtra(Intent.EXTRA_TEXT).also {
+                    Log.d(TAG, "Received 'Share' text: $it")
+                }
             }
+            else -> null
         }
-        if (!sharedText.isNullOrBlank()) {
-            val textToProcess = sharedText!!
+
+        val textToProcess = sharedText
+        if (!textToProcess.isNullOrBlank()) {
             Log.d(TAG, "Scheduling redirect for text: $textToProcess")
             val (title, startTime, endTime) = CalendarHelper.parseTextForEventDetails(textToProcess)
             pendingCalendarTitle = title
@@ -93,70 +128,27 @@ class MainActivity : FlutterFragmentActivity() {
             window.decorView.post {
                 redirectToCalendar(title, startTime, endTime, textToProcess)
             }
-        } else {
-            Log.d(TAG, "No shared text to process, finishing activity")
+            return true
+        }
+        return false
+    }
+
+    private fun checkFirstRun() {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val hasSeenOnboarding = prefs.getBoolean(KEY_HAS_SEEN_ONBOARDING, false)
+        if (!hasSeenOnboarding) {
+            prefs.edit().putBoolean(KEY_HAS_SEEN_ONBOARDING, true).apply()
+            showOnboarding = true
         }
     }
 
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PROCESS_TEXT_CHANNEL)
-            .setMethodCallHandler { call, result ->
-                if (call.method == "getSharedText") {
-                    Log.d(TAG, "getSharedText called, returning: $sharedText")
-                    if (sharedText != null) {
-                        val (title, startTime, endTime) = CalendarHelper.parseTextForEventDetails(sharedText)
-                        val map = mapOf(
-                            "text" to sharedText,
-                            "title" to title,
-                            "startTime" to startTime,
-                            "endTime" to endTime
-                        )
-                        result.success(map)
-                    } else {
-                        result.success(null)
-                    }
-                    sharedText = null
-                } else {
-                    result.notImplemented()
-                }
-            }
-
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CALENDAR_CHANNEL)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "addCalendarEvent" -> {
-                        val title = call.argument<String>("title")
-                        val startTime = call.argument<Long>("startTime")
-                        val endTime = call.argument<Long>("endTime")
-                        redirectToCalendar(title, startTime, endTime, sharedText)
-                        result.success(null)
-                    }
-                    "addCalendarEventFromText" -> {
-                        val text = call.argument<String>("text")
-                        if (!text.isNullOrBlank()) {
-                            val (title, startTime, endTime) = CalendarHelper.parseTextForEventDetails(text)
-                            Log.i("TaskItParser", "Processed -> Title: '$title', Start: $startTime")
-                            redirectToCalendar(title, startTime, endTime, text)
-                            result.success(null)
-                        } else {
-                            result.success(null)
-                        }
-                    }
-                    "requestAddTile" -> {
-                        requestAddTileService()
-                        result.success(true)
-                    }
-                    "checkAndRequestPermission" -> {
-                        val granted = checkAndRequestCalendarPermission(result)
-                        if (granted) {
-                            result.success(true)
-                        }
-                    }
-                    else -> result.notImplemented()
-                }
-            }
+    private fun requestCalendarPermissionIfNeeded() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CALENDAR)
+            != PackageManager.PERMISSION_GRANTED && !calendarPermissionRequested
+        ) {
+            calendarPermissionRequested = true
+            calendarPermissionLauncher.launch(Manifest.permission.WRITE_CALENDAR)
+        }
     }
 
     private fun redirectToCalendar(
@@ -171,7 +163,8 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CALENDAR)
-            != PackageManager.PERMISSION_GRANTED) {
+            != PackageManager.PERMISSION_GRANTED
+        ) {
             if (!calendarPermissionRequested) {
                 calendarPermissionRequested = true
                 Log.w(TAG, "Calendar permission not granted, requesting...")
@@ -186,7 +179,13 @@ class MainActivity : FlutterFragmentActivity() {
             return
         }
 
-        val success = CalendarHelper.dispatchCalendarIntent(this, title, startTime, endTime, fullText ?: pendingFullText ?: title)
+        val success = CalendarHelper.dispatchCalendarIntent(
+            this,
+            title,
+            startTime,
+            endTime,
+            fullText ?: pendingFullText ?: title
+        )
         if (success) {
             pendingCalendarTitle = null
             pendingStartTime = null
@@ -199,7 +198,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    private fun requestAddTileService() {
+    private fun requestAddTileService(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val statusBarManager = getSystemService(Context.STATUS_BAR_SERVICE) as StatusBarManager
             val componentName = ComponentName(this, TaskitTileService::class.java)
@@ -211,22 +210,14 @@ class MainActivity : FlutterFragmentActivity() {
             ) { statusCode ->
                 Log.d("TaskItTile", "Tile addition request status code: $statusCode")
             }
-        }
-    }
-
-    private fun checkAndRequestCalendarPermission(result: MethodChannel.Result): Boolean {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CALENDAR)
-            == PackageManager.PERMISSION_GRANTED) {
             return true
         }
-
-        if (!calendarPermissionRequested) {
-            calendarPermissionRequested = true
-            permissionResult = result
-            calendarPermissionLauncher.launch(Manifest.permission.WRITE_CALENDAR)
-        } else {
-            result.error("PERMISSION_REQUEST_IN_PROGRESS", "Calendar permission request already in progress", null)
-        }
         return false
+    }
+
+    companion object {
+        private const val TAG = "MainActivity"
+        private const val PREFS_NAME = "taskit_prefs"
+        private const val KEY_HAS_SEEN_ONBOARDING = "hasSeenOnboarding"
     }
 }
